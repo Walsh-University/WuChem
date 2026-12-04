@@ -1,12 +1,15 @@
 from datetime import date
+from uuid import uuid4
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from inventory.models import (
     Chemical,
     ChemicalSynonym,
+    Container,
     ManufacturerProduct,
     SafetyDataSheet,
     StorageLocation,
@@ -200,3 +203,54 @@ def test_sds_product_must_belong_to_its_chemical(chemical_record):
             title="Mismatched SDS",
             url="https://example.com/mismatched-sds.pdf",
         )
+
+
+@pytest.fixture
+def container_record(chemical_record):
+    product = ManufacturerProduct.objects.create(
+        chemical=chemical_record,
+        manufacturer="Acme Chemicals",
+        catalog_number="ACME-42",
+    )
+    return Container.objects.create(product=product)
+
+
+def test_container_links_identify_each_bottle_and_its_chemical(signed_in_client, container_record, chemical_record):
+    another_container = Container.objects.create(product=container_record.product)
+    chemical_url = reverse("inventory:chemical_detail", args=[chemical_record.pk])
+
+    assert container_record.get_absolute_url() != another_container.get_absolute_url()
+    for container in (container_record, another_container):
+        response = signed_in_client.get(container.get_absolute_url())
+
+        assert response.status_code == 200
+        assert response.context["container"] == container
+        assert str(container.inventory_id) in response.content.decode()
+        assert f'href="{chemical_url}"' in response.content.decode()
+
+
+def test_duplicate_container_inventory_id_is_rejected(container_record):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Container.objects.create(product=container_record.product, inventory_id=container_record.inventory_id)
+
+
+def test_container_link_returns_to_record_after_login(client, django_user_model, container_record):
+    django_user_model.objects.create_user(username="lab-user", password="test-password")
+    container_url = container_record.get_absolute_url()
+
+    response = client.get(container_url, follow=True)
+
+    assert response.context["next"] == container_url
+    response = client.post(
+        reverse("login"),
+        {"username": "lab-user", "password": "test-password", "next": response.context["next"]},
+        follow=True,
+    )
+    assert response.redirect_chain == [(container_url, 302)]
+    assert response.context["container"] == container_record
+
+
+def test_unknown_container_link_returns_404(signed_in_client):
+    response = signed_in_client.get(reverse("inventory:container_detail", args=[uuid4()]))
+
+    assert response.status_code == 404
