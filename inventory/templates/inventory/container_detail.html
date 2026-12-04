@@ -1,0 +1,22 @@
+{% extends "chem_core/base.html" %}
+{% block title %}Container • {{ chemical.name }} • WuChem{% endblock %}
+{% block breadcrumb_current %}Container{% endblock %}
+
+{% block content %}
+<h1 class="h3">{{ chemical.name }} container</h1>
+<dl class="row">
+  <dt class="col-sm-3">Inventory ID</dt>
+  <dd class="col-sm-9 text-break">{{ container.inventory_id }}</dd>
+  <dt class="col-sm-3">Manufacturer</dt>
+  <dd class="col-sm-9">{{ product.manufacturer }}</dd>
+  {% if product.product_name %}
+    <dt class="col-sm-3">Product</dt>
+    <dd class="col-sm-9">{{ product.product_name }}</dd>
+  {% endif %}
+  {% if product.catalog_number %}
+    <dt class="col-sm-3">Catalog number</dt>
+    <dd class="col-sm-9">{{ product.catalog_number }}</dd>
+  {% endif %}
+</dl>
+<p><a href="{% url 'inventory:chemical_detail' chemical.pk %}">View chemical record</a></p>
+{% endblock %}
