@@ -1,5 +1,8 @@
+import uuid
+
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.urls import reverse
 
 
 class Chemical(models.Model):
@@ -46,6 +49,17 @@ class ManufacturerProduct(models.Model):
     def __str__(self):
         label = self.product_name or self.chemical.name
         return f"{self.manufacturer} {label}".strip()
+
+
+class Container(models.Model):
+    inventory_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    product = models.ForeignKey(ManufacturerProduct, on_delete=models.PROTECT, related_name="containers")
+
+    def __str__(self):
+        return str(self.inventory_id)
+
+    def get_absolute_url(self):
+        return reverse("inventory:container_detail", kwargs={"inventory_id": self.inventory_id})
 
 
 class SafetyDataSheet(models.Model):
