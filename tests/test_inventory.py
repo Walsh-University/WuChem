@@ -2,6 +2,7 @@ from datetime import date
 from uuid import uuid4
 
 import pytest
+import segno
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.urls import reverse
@@ -16,6 +17,87 @@ from inventory.models import (
 )
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.mark.parametrize("model", [Container, StorageLocation])
+@pytest.mark.parametrize("label_count", [1, 2])
+def test_admin_prints_labels_for_selected_records(
+    client, django_user_model, chemical_record, settings, model, label_count
+):
+    client.force_login(django_user_model.objects.create_user(username="inventory-admin", role="admin"))
+    settings.DJANGO_PUBLIC_URL = "https://inventory.example.org/" if label_count == 2 else ""
+    if model is Container:
+        product = ManufacturerProduct.objects.create(chemical=chemical_record, manufacturer="Acme Chemicals")
+        records = [Container.objects.create(product=product) for _ in range(label_count + 1)]
+    else:
+        records = [StorageLocation.objects.create(name=f"Cabinet {number}") for number in range(label_count + 1)]
+
+    changelist = reverse(f"admin:inventory_{model._meta.model_name}_changelist")
+    page = client.get(changelist)
+    assert b'<button type="submit" class="button" name="index" value="0"' in page.content
+    assert b".value = 'print_labels'" in page.content
+    response = client.post(
+        changelist, {"action": "print_labels", "index": "0", "_selected_action": [record.pk for record in records[:-1]]}
+    )
+
+    assert response.status_code == 200
+    labels = {label["identifier"]: label["qr_image"] for label in response.context["labels"]}
+    assert set(labels) == {str(record) for record in records[:-1]}
+    origin = settings.DJANGO_PUBLIC_URL.rstrip("/") or "http://testserver"
+    for record in records[:-1]:
+        path = record.get_absolute_url()
+        expected = segno.make_qr(f"{origin}{path}", error="m").svg_data_uri(scale=4, light="white")
+        assert labels[str(record)] == expected
+        assert expected in response.content.decode()
+        assert client.get(path).status_code == 200
+
+
+def test_faculty_cannot_print_location_labels(client, django_user_model):
+    client.force_login(django_user_model.objects.create_user(username="faculty", role="faculty"))
+    location = StorageLocation.objects.create(name="Cabinet A")
+    response = client.post(
+        reverse("admin:inventory_storagelocation_changelist"),
+        {"action": "print_labels", "_selected_action": [location.pk]},
+    )
+
+    assert response.status_code == 302
+    assert response.url.startswith(reverse("admin:login"))
+
+
+def test_container_edit_prints_the_saved_label_without_saving_changes(admin_client, chemical_record):
+    original = ManufacturerProduct.objects.create(chemical=chemical_record, manufacturer="Acme Chemicals")
+    replacement = ManufacturerProduct.objects.create(chemical=chemical_record, manufacturer="Example Labs")
+    container = Container.objects.create(product=original)
+    change_url = reverse("admin:inventory_container_change", args=[container.pk])
+
+    page = admin_client.get(change_url)
+    submit_row = page.content.decode().split('<div class="submit-row">', 1)[1].split("</div>", 1)[0]
+    for button in ("_save", "_addanother", "_continue", "CHANGE_FORM-action"):
+        assert f'name="{button}"' in submit_row
+    assert b'value="print_container_label"' not in admin_client.get(reverse("admin:inventory_container_add")).content
+
+    response = admin_client.post(
+        change_url,
+        {"CHANGE_FORM-action": "print_container_label", "_selected_action": container.pk, "product": replacement.pk},
+    )
+
+    assert response.status_code == 200
+    assert [label["identifier"] for label in response.context["labels"]] == [str(container.inventory_id)]
+    assert response.context["back_url"] == change_url
+    container.refresh_from_db()
+    assert container.product == original
+
+
+def test_location_label_url_requires_login_and_survives_rename(client, django_user_model):
+    location = StorageLocation.objects.create(name="Cabinet A")
+    path = location.get_absolute_url()
+    assert client.get(path).status_code == 302
+
+    location.name = "Cabinet B"
+    location.save(update_fields=["name"])
+    assert location.get_absolute_url() == path
+    client.force_login(django_user_model.objects.create_user(username="location-reader"))
+    assert b"Cabinet B" in client.get(path).content
 
 
 @pytest.fixture
