@@ -2,7 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, render
 
-from .models import Chemical
+from .models import Chemical, Container, StorageLocation
 
 
 def _chemical_search(query):
@@ -17,7 +17,7 @@ def _chemical_search(query):
             | Q(products__catalog_number__icontains=query)
         )
         .distinct()
-        .prefetch_related("synonyms", "products", "safety_data_sheets", "locations")
+        .prefetch_related("synonyms", "products__safety_data_sheets", "safety_data_sheets__product", "locations")
     )
 
 
@@ -31,7 +31,25 @@ def search(request):
 @login_required
 def chemical_detail(request, pk):
     chemical = get_object_or_404(
-        Chemical.objects.prefetch_related("synonyms", "products", "safety_data_sheets", "locations"),
+        Chemical.objects.prefetch_related(
+            "synonyms", "products__safety_data_sheets", "safety_data_sheets__product", "locations"
+        ),
         pk=pk,
     )
     return render(request, "inventory/chemical_detail.html", {"chemical": chemical})
+
+
+@login_required
+def container_detail(request, inventory_id):
+    container = get_object_or_404(Container.objects.select_related("product__chemical"), inventory_id=inventory_id)
+    return render(
+        request,
+        "inventory/container_detail.html",
+        {"container": container, "product": container.product, "chemical": container.product.chemical},
+    )
+
+
+@login_required
+def location_detail(request, pk):
+    location = get_object_or_404(StorageLocation, pk=pk)
+    return render(request, "inventory/location_detail.html", {"location": location})

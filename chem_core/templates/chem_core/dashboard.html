@@ -65,6 +65,20 @@
   <div><p class="eyebrow mb-1">Administration</p><h2 id="admin-title">System management</h2><p class="mb-0">Manage users, roles, and application configuration.</p></div>
   <a class="btn btn-outline-light" href="{% url 'admin:index' %}">Open administration</a>
 </section>
+{% if perms.inventory.view_container or perms.inventory.view_storagelocation %}
+<section class="recent-panel mt-4" aria-labelledby="label-title">
+  <h2 id="label-title">Print inventory labels</h2>
+  <p>Select one or more records, then click <strong>Print labels</strong>.</p>
+  <div class="d-flex flex-wrap gap-2">
+    {% if perms.inventory.view_container %}
+      <a class="btn btn-outline-primary" href="{% url 'admin:inventory_container_changelist' %}">Select containers</a>
+    {% endif %}
+    {% if perms.inventory.view_storagelocation %}
+      <a class="btn btn-outline-primary" href="{% url 'admin:inventory_storagelocation_changelist' %}">Select storage locations</a>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 {% endif %}
 
 <section class="recent-panel mt-4" aria-labelledby="recent-title">
