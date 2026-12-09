@@ -6,6 +6,7 @@ import segno
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.urls import reverse
+from django.utils.crypto import get_random_string
 
 from inventory.models import (
     Chemical,
@@ -102,7 +103,7 @@ def test_location_label_url_requires_login_and_survives_rename(client, django_us
 
 @pytest.fixture
 def signed_in_client(client, django_user_model):
-    user = django_user_model.objects.create_user(username="lab-user", password="test-password")
+    user = django_user_model.objects.create_user(username="lab-user")
     client.force_login(user)
     return client
 
@@ -317,7 +318,8 @@ def test_duplicate_container_inventory_id_is_rejected(container_record):
 
 
 def test_container_link_returns_to_record_after_login(client, django_user_model, container_record):
-    django_user_model.objects.create_user(username="lab-user", password="test-password")
+    password = get_random_string(32)
+    django_user_model.objects.create_user(username="lab-user", password=password)
     container_url = container_record.get_absolute_url()
 
     response = client.get(container_url, follow=True)
@@ -325,7 +327,7 @@ def test_container_link_returns_to_record_after_login(client, django_user_model,
     assert response.context["next"] == container_url
     response = client.post(
         reverse("login"),
-        {"username": "lab-user", "password": "test-password", "next": response.context["next"]},
+        {"username": "lab-user", "password": password, "next": response.context["next"]},
         follow=True,
     )
     assert response.redirect_chain == [(container_url, 302)]
