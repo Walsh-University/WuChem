@@ -2,7 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, render
 
-from .models import Chemical, Container
+from .models import Chemical, Container, StorageLocation
 
 
 def _chemical_search(query):
@@ -47,3 +47,9 @@ def container_detail(request, inventory_id):
         "inventory/container_detail.html",
         {"container": container, "product": container.product, "chemical": container.product.chemical},
     )
+
+
+@login_required
+def location_detail(request, pk):
+    location = get_object_or_404(StorageLocation, pk=pk)
+    return render(request, "inventory/location_detail.html", {"location": location})

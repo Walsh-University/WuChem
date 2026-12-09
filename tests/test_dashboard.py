@@ -24,5 +24,7 @@ def test_dashboard_is_role_aware(client, django_user_model, role, visible, hidde
     assert response.status_code == 200
     content = response.content.decode()
     assert visible in content
+    assert (reverse("admin:inventory_container_changelist") in content) == (role == "admin")
+    assert (reverse("admin:inventory_storagelocation_changelist") in content) == (role == "admin")
     if hidden:
         assert hidden not in content

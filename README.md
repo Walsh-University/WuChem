@@ -1,155 +1,85 @@
 # WuChem
 
-WuChem is a mobile-first web application for university chemistry labs. It is being built to give students and faculty quick access to chemical safety information while giving lab staff practical tools for inventory and compliance work.
+[![CI](https://github.com/Walsh-University/WuChem/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Walsh-University/WuChem/actions/workflows/test.yml)
+[![Code coverage](https://coveralls.io/repos/github/Walsh-University/WuChem/badge.svg?branch=main)](https://coveralls.io/github/Walsh-University/WuChem?branch=main)
 
-The main workflow starts with a barcode. A student or faculty member scans a chemical container with a phone or handheld scanner, then uses WuChem to find the chemical record, Safety Data Sheet (SDS), hazards, storage information, and disposal guidance.
+WuChem is a mobile-first inventory and chemical safety reference for Walsh University chemistry labs. Students and faculty can search for chemicals, follow Safety Data Sheet (SDS) links, and scan a printed QR label with their phone camera. Administrators can print labels for containers and storage locations.
 
-This repository is still in its early stages. It began as a copy of an existing LIMS project, and the inherited LIMS features are being removed or replaced as WuChem takes shape.
+## What works today
 
-## Current state
+- **Chemical search.** Search by chemical name, synonym, CAS number, formula, manufacturer, product name, or catalog number. Chemical records can show associated products, SDS links, storage locations, and storage instructions.
+- **Container and location lookup.** Each container has a unique inventory UUID. Its QR label opens the container record and links to the associated chemical. A location label opens the location record. Both require sign-in.
+- **Role-aware access.** Students, faculty, and administrators share the same dashboard. Administrators have Django admin access to manage accounts and view and print container and location labels. A Django superuser or an account with the relevant model permissions can edit inventory records.
+- **Health checks.** `/healthz/` reports liveness and `/readyz/` checks readiness.
 
-The application currently has:
-
-- A responsive dashboard designed for phones first
-- Barcode and chemical search entry points
-- Student, Faculty, and Admin roles
-- Role-aware dashboard content and navigation
-- Django admin access for Admin users
-- Local username/password authentication
-- PostgreSQL configuration for development and production
-- Health and readiness endpoints
-- A Bootstrap-based theme using the university maroon and gold palette
-
-Chemical records, SDS document storage, live inventory counts, disposal requests, alerts, and camera-based barcode scanning have not been implemented yet. The dashboard shows empty states where those features will connect later; it does not use made-up production data.
-
-## Roles
-
-WuChem has one shared interface with capabilities added according to a user's role.
-
-| Capability | Student | Faculty | Admin |
-| --- | :---: | :---: | :---: |
-| Search or scan chemicals | Yes | Yes | Yes |
-| View SDS and safety guidance | Yes | Yes | Yes |
-| View disposal and emergency information | Yes | Yes | Yes |
-| View inventory status and alerts | No | Yes | Yes |
-| Manage inventory | No | Yes | Yes |
-| Manage users and application settings | No | No | Yes |
-
-Roles are stored on the user account and synchronized with reserved Django groups. Individual permissions can be added as the system grows, so future roles such as Lab Manager, Safety Officer, or Stockroom Technician do not require a separate application.
-
-## Technology
-
-- Python 3.14+
-- Django 6.1
-- PostgreSQL
-- Django templates
-- Bootstrap 5 with project SCSS overrides
-- HTMX and Alpine.js, available for later interactive workflows
-- `uv` for Python dependencies and commands
-- pytest, pytest-django, Ruff, and coverage.py for quality checks
+Manufacturer barcode lookup, in-app camera scanning, stock alerts, and disposal workflows are planned. See [user stories](docs/UserStories.md) for the project scope.
 
 ## Local setup
 
-### Requirements
-
-Install the following before starting:
-
-- Python 3.14 or a compatible `uv`-managed Python
-- [`uv`](https://docs.astral.sh/uv/)
-- PostgreSQL
-- Sass only if you plan to change the styles
-
-### Install dependencies
+You’ll need Python 3.14, [uv](https://docs.astral.sh/uv/), and PostgreSQL. Create a local database and a user that can run Django migrations, then configure the connection:
 
 ```bash
-uv sync --group dev
-```
-
-### Configure the database
-
-WuChem reads a standard `DATABASE_URL`. For example:
-
-```bash
+uv sync --frozen --group dev
 export DATABASE_URL="postgresql://wuchem:password@localhost:5432/wuchem"
-```
-
-You can also use the individual `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` variables. See `config/settings/base.py` for the current defaults and all supported settings.
-
-For local development, set a Django secret and enable debug output:
-
-```bash
 export DJANGO_SECRET_KEY="replace-this-for-local-development"
-export DJANGO_DEBUG=1
-```
 
-### Initialize the application
-
-```bash
 uv run python manage.py migrate
 uv run python manage.py createsuperuser
 uv run python manage.py runserver
 ```
 
-Open <http://127.0.0.1:8000/>. The first superuser has full Django permissions; users created through the admin can be assigned the Student, Faculty, or Admin role.
+Open <http://127.0.0.1:8000/> and sign in. You can use the individual `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` settings in place of `DATABASE_URL`. The development settings load `.env` and let it override exported values. See [Django settings](config/settings/base.py) for configuration details.
 
-## Development commands
+Local sign-in uses Django usernames and passwords. The project has SAML configuration for Microsoft Entra, with `SAML_ENABLED` off by default.
 
-Run the test suite without the repository-wide coverage gate:
+### Load test inventory
 
-```bash
-DJANGO_SETTINGS_MODULE=config.settings.test uv run pytest --no-cov
-```
-
-Run linting and formatting checks:
+After running migrations, load the test records into your development database:
 
 ```bash
-uv run ruff check accounts chem_core config tests
-uv run ruff format --check accounts chem_core config tests
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/seed_inventory.sql
 ```
 
-Rebuild the application and Django admin styles:
+The seed creates chemicals, manufacturer products, sample SDS links, three containers, and four storage locations. You can run it again without duplicating containers or changing their inventory UUIDs. The sample SDS URLs are placeholders.
+
+### Print QR labels
+
+1. From the Admin dashboard, open **Print inventory labels** and choose **Select containers** or **Select storage locations**. You can also open either list from Django admin.
+2. Select one or more rows and click **Print labels**. On an existing container’s edit page, use **Print label** beside the Save buttons.
+3. Click **Print labels** in the preview to open your browser’s print dialog.
+
+The preview uses a generic 60 mm-wide label layout. Set `DJANGO_PUBLIC_URL` to the address that phones can reach before printing labels for use outside your development machine. When that setting is empty, labels use the origin of the admin request.
+
+## Development checks
 
 ```bash
-make css
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check .
+uv run pytest
 ```
 
-Check Django configuration and migration state:
+Tests use SQLite and enforce an 80% coverage minimum by default. GitHub Actions publishes the Cobertura report to Coveralls and retains XML and HTML coverage artifacts. To generate both reports locally, run `uv run pytest --cov-report=xml --cov-report=html`.
 
 ```bash
 DJANGO_SETTINGS_MODULE=config.settings.test uv run python manage.py check
 DJANGO_SETTINGS_MODULE=config.settings.test uv run python manage.py makemigrations --check --dry-run
+uv run mkdocs build --strict
 ```
+
+Run `make css` after changing the Bootstrap theme or Django admin styles. That target requires Sass.
 
 ## Project layout
 
-```text
-accounts/       Custom user model, roles, groups, and admin integration
-chem_core/      Dashboard, search, status checks, URLs, and shared templates
-config/         Django settings, root URLs, logging, ASGI, and WSGI
-assets/scss/    Bootstrap source and WuChem theme overrides
-static/         Compiled CSS and browser JavaScript
-templates/      Login and Django admin templates
-tests/          Role, permission, authentication, and dashboard tests
-```
+| Path | What you’ll find |
+| --- | --- |
+| `accounts/` | User model, roles, and Django group permissions |
+| `chem_core/` | Dashboard, status checks, and shared templates |
+| `inventory/` | Chemical search and records, inventory models, and QR label printing |
+| `config/` | Django settings, routes, logging, and observability |
+| `assets/scss/`, `static/`, `templates/` | Theme sources, browser assets, and shared template overrides |
+| `scripts/`, `tests/`, `docs/` | Test seed SQL, automated tests, and project documentation |
 
-## Authentication
+## Laboratory safety
 
-Local development uses Django's username and password authentication. The settings include preliminary SAML configuration for Microsoft Entra, inherited from the earlier project, but the WuChem account model and SAML integration have not been completed or tested together. Keep `SAML_ENABLED=0` until that work is finished.
-
-## Safety and compliance
-
-WuChem is intended to help people find laboratory safety information quickly. It does not replace an SDS, the university's chemical hygiene plan, emergency procedures, required training, or guidance from the institution's Environmental Health and Safety staff.
-
-Hazard summaries and disposal instructions should be treated as controlled content. Before these features are released, the project will need an ownership and review process for source documents, revisions, approvals, and audit history.
-
-## Near-term work
-
-The next useful slice is the chemical record itself:
-
-1. Define chemicals, products, containers, storage locations, and barcodes.
-2. Store SDS metadata and controlled document revisions.
-3. Return a useful chemical detail page after barcode lookup.
-4. Add inventory quantities and low-stock rules for Faculty and Admin users.
-5. Add disposal requests, safety notices, and audit history.
-
-Camera scanning can be added after the barcode lookup contract is stable. USB and Bluetooth handheld scanners can already work as keyboard input through the dashboard search field.
+Use the applicable SDS and follow Walsh University’s chemical hygiene plan, emergency procedures, training, and Environmental Health and Safety guidance.

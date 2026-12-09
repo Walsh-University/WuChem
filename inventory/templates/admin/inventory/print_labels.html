@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Print {{ label_type }} labels | WuChem</title>
+  <style>
+    body { margin: 1rem; font: 1rem system-ui, sans-serif; }
+    .toolbar { margin-bottom: 1rem; }
+    .toolbar a { margin-inline-start: 1rem; }
+    .labels { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2mm; }
+    .label {
+      box-sizing: border-box;
+      width: 60mm;
+      max-width: 100%;
+      min-height: 33mm;
+      padding: 1mm 2mm;
+      border: 1px solid #aaa;
+      break-inside: avoid;
+      display: flex;
+      align-items: center;
+      gap: 1mm;
+      background: white;
+      color: black;
+      font-size: 9pt;
+    }
+    .label img { display: block; width: 30mm; height: 30mm; }
+    .identifier { min-width: 0; overflow-wrap: anywhere; }
+    @media print {
+      body { margin: 0; }
+      .toolbar { display: none; }
+      .labels { display: block; }
+      .label { display: inline-flex; vertical-align: top; margin: 0 2mm 2mm 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <h1>Print {{ label_type }} labels</h1>
+    <button type="button" onclick="window.print()">Print labels</button>
+    <a href="{{ back_url }}">{{ back_label }}</a>
+  </header>
+  <main class="labels" aria-label="{{ label_type|capfirst }} labels">
+    {% for label in labels %}
+      <div class="label">
+        <img src="{{ label.qr_image }}" alt="QR code">
+        <strong class="identifier">{{ label.identifier }}</strong>
+      </div>
+    {% endfor %}
+  </main>
+</body>
+</html>

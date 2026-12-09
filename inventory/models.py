@@ -105,6 +105,9 @@ class StorageLocation(models.Model):
     def __str__(self):
         return self.name
 
+    def get_absolute_url(self):
+        return reverse("inventory:location_detail", kwargs={"pk": self.pk})
+
 
 class ChemicalLocation(models.Model):
     chemical = models.ForeignKey(Chemical, on_delete=models.CASCADE)
