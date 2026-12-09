@@ -13,44 +13,51 @@ INSERT INTO inventory_chemical (
     name,
     cas_number,
     formula,
-    storage_instructions
+    storage_instructions,
+    flinn_classification
 )
 VALUES
     (
         'Acetone',
         '67-64-1',
         'C3H6O',
-        'Store in the designated flammable-liquids storage area.'
+        'Store in the designated flammable-liquids storage area.',
+        ''
     ),
     (
         'Ethanol',
         '64-17-5',
         'C2H6O',
-        'Store in the designated flammable-liquids storage area.'
+        'Store in the designated flammable-liquids storage area.',
+        ''
     ),
     (
         'Hydrochloric acid',
         '7647-01-0',
         'HCl',
-        'Store in the designated corrosives storage area.'
+        'Store in the designated corrosives storage area.',
+        ''
     ),
     (
         'Sodium hydroxide',
         '1310-73-2',
         'NaOH',
-        'Store in the designated corrosives storage area.'
+        'Store in the designated corrosives storage area.',
+        ''
     ),
     (
         'Sodium chloride',
         '7647-14-5',
         'NaCl',
-        'Store in a cool, dry general-chemicals storage area.'
+        'Store in a cool, dry general-chemicals storage area.',
+        ''
     ),
     (
         'Copper(II) sulfate pentahydrate',
         '7758-99-8',
         'CuSO4·5H2O',
-        'Store in a cool, dry general-chemicals storage area.'
+        'Store in a cool, dry general-chemicals storage area.',
+        ''
     )
 ON CONFLICT (name) DO UPDATE
 SET
@@ -110,6 +117,23 @@ JOIN inventory_chemical AS chemical
     ON chemical.name = seed.chemical_name
 ON CONFLICT (chemical_id, manufacturer, catalog_number) DO UPDATE
 SET product_name = EXCLUDED.product_name;
+
+-- Keep test container identifiers stable so printed QR labels survive reseeding.
+INSERT INTO inventory_container (inventory_id, product_id)
+SELECT CAST(seed.inventory_id AS uuid), product.id
+FROM (
+    VALUES
+        ('24c3e109-19d2-4b86-bd51-697db5719834', 'Acetone', 'TestChem', 'TC-A100'),
+        ('b25c4db1-f5dd-4907-9194-83e2b95de03d', 'Acetone', 'TestChem', 'TC-A100'),
+        ('df3f3025-2c78-4b04-8a80-265d3224ec66', 'Ethanol', 'TestChem', 'TC-E200')
+) AS seed(inventory_id, chemical_name, manufacturer, catalog_number)
+JOIN inventory_chemical AS chemical
+    ON chemical.name = seed.chemical_name
+JOIN inventory_manufacturerproduct AS product
+    ON product.chemical_id = chemical.id
+   AND product.manufacturer = seed.manufacturer
+   AND product.catalog_number = seed.catalog_number
+ON CONFLICT (inventory_id) DO NOTHING;
 
 INSERT INTO inventory_safetydatasheet (
     chemical_id,

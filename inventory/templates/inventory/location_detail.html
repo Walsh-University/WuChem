@@ -1,0 +1,21 @@
+{% extends "chem_core/base.html" %}
+{% block title %}{{ location.name }} • WuChem{% endblock %}
+{% block breadcrumb_current %}Storage location{% endblock %}
+
+{% block content %}
+<h1 class="h3">{{ location.name }}</h1>
+<dl class="row">
+  {% if location.building %}
+    <dt class="col-sm-3">Building</dt>
+    <dd class="col-sm-9">{{ location.building }}</dd>
+  {% endif %}
+  {% if location.room %}
+    <dt class="col-sm-3">Room</dt>
+    <dd class="col-sm-9">{{ location.room }}</dd>
+  {% endif %}
+  {% if location.details %}
+    <dt class="col-sm-3">Details</dt>
+    <dd class="col-sm-9">{{ location.details }}</dd>
+  {% endif %}
+</dl>
+{% endblock %}
