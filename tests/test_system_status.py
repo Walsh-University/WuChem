@@ -56,7 +56,7 @@ def test_get_system_status_reports_database_down(monkeypatch):
 
 
 def test_home_renders_for_authenticated_user(django_user_model):
-    user = django_user_model.objects.create_user(username="home-user", password="test-password")
+    user = django_user_model.objects.create_user(username="home-user")
     request = RequestFactory().get("/")
     request.user = user
 
@@ -72,7 +72,7 @@ def test_status_endpoints_require_login(client):
 
 
 def test_status_public_endpoint_hides_dependency_details(client, django_user_model, monkeypatch):
-    user = django_user_model.objects.create_user(username="public-status", password="test-password")
+    user = django_user_model.objects.create_user(username="public-status")
     client.force_login(user)
     monkeypatch.setattr(views, "get_system_status", lambda include_internal: {"status": "Operational"})
 
@@ -83,7 +83,7 @@ def test_status_public_endpoint_hides_dependency_details(client, django_user_mod
 
 
 def test_internal_status_requires_staff(client, django_user_model):
-    user = django_user_model.objects.create_user(username="non-staff", password="test-password")
+    user = django_user_model.objects.create_user(username="non-staff")
     client.force_login(user)
 
     response = client.get(reverse("chem_core:status_internal"))
@@ -93,7 +93,7 @@ def test_internal_status_requires_staff(client, django_user_model):
 
 
 def test_internal_status_returns_dependencies_for_staff(client, django_user_model, monkeypatch):
-    user = django_user_model.objects.create_user(username="staff", password="test-password", role="admin")
+    user = django_user_model.objects.create_user(username="staff", role="admin")
     client.force_login(user)
     payload = {"status": "Operational", "dependencies": [{"name": "database", "ok": True}]}
     monkeypatch.setattr(views, "get_system_status", lambda include_internal: payload)

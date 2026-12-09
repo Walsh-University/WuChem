@@ -18,7 +18,7 @@ def test_dashboard_requires_login(client):
     ],
 )
 def test_dashboard_is_role_aware(client, django_user_model, role, visible, hidden):
-    user = django_user_model.objects.create_user(username=role, password="test", role=role)
+    user = django_user_model.objects.create_user(username=role, role=role)
     client.force_login(user)
     response = client.get(reverse("chem_core:dashboard"))
     assert response.status_code == 200

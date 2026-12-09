@@ -31,13 +31,13 @@ As a laboratory user, I want to scan a container QR code so that I can immediate
 As a laboratory user, I want to scan supported manufacturer barcodes so that I can identify products and simplify inventory entry.
 - A manufacturer barcode may identify a product.
 - The system does not treat it as a unique identifier for an individual container.
-- 
+-
 ### US-06 — Access an SDS
 As a laboratory user, I want to open the appropriate SDS from a scanned or searched chemical record so that I can review its safety information quickly.
 - Each applicable product is associated with the correct SDS.
 - Manufacturer- or formulation-specific SDS associations are supported.
 - An SDS can be opened after scanning or searching.
-  
+
 ## Storage and location tracking
 ### US-07 — View storage requirements
 As a laboratory user, I want to see a chemical’s Flinn classification and assigned storage location so that I know where it belongs.
@@ -47,7 +47,7 @@ As a laboratory user, I want to see a chemical’s Flinn classification and assi
 As a laboratory user, I want to see a container’s current location so that I can find it.
 - Assigned storage location and current location are stored separately.
 - Locations support buildings, rooms, cabinets, shelves, laboratories, hoods, benches, and designated work areas.
-- 
+-
 ### US-09 — Check out a chemical
 As a laboratory user, I want to scan a chemical and its destination so that its movement to a working location is recorded with minimal effort.
 - Workflow: scan chemical → scan destination → confirm.
@@ -92,7 +92,7 @@ As an administrator, I want to add or replace an SDS for a product so that users
 As an administrator, I want to create and modify hierarchical storage and working locations so that containers can be assigned and tracked accurately.
 - Administrators can create rooms, cabinets, shelves, hoods, benches, and other locations.
 - Administrators can correct an inaccurate container location.
-  
+
 ## Labels and physical auditing
 
 ### US-17 — Generate and print labels
@@ -125,7 +125,7 @@ As a future development team, I want an extensible data model so that safety gui
 - The architecture can later relate chemicals and products to hazards, handling guidance, incompatibilities, and disposal guidance.
 
 # Phase II roadmap stories
- 
+
 ### US-22: As a student, I want explanations of SDS sections so that I can interpret the document.
 ### US-23: As a student, I want explanations of GHS symbols, signal words, and hazard statements so that I understand their significance.
 ### US-24: As a student, I want plain-language definitions of technical safety terms so that I can interpret values such as flash point, exposure limits, and LD50.
@@ -133,7 +133,7 @@ As a future development team, I want an extensible data model so that safety gui
 ### US-26: As a laboratory user, I want disposal guidance so that I can select appropriate waste streams, containers, labels, and temporary storage.
 
 # Requirements that need clarification
-  
+
 - Whether faculty and laboratory staff are students, administrators, or separate roles.
 - The authentication method and account source.
 - Whether SDS files are hosted internally, linked externally, or both.

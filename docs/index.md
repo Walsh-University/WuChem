@@ -245,4 +245,3 @@ because it is not a Python dependency.
 - New behavior has tests, and no production path uses mock data.
 - Setup, architecture, and user-facing behavior changes are documented.
 - Safety-sensitive changes identify their content source and reviewer.
-
