@@ -79,7 +79,26 @@ class SafetyDataSheet(models.Model):
 
 
 class StorageLocation(models.Model):
+    class Kind(models.TextChoices):
+        BUILDING = "building", "Building"
+        ROOM = "room", "Room"
+        CABINET = "cabinet", "Cabinet"
+        SHELF = "shelf", "Shelf"
+        LABORATORY = "laboratory", "Laboratory"
+        HOOD = "hood", "Hood"
+        BENCH = "bench", "Bench"
+        WORK_AREA = "work_area", "Designated work area"
+        OTHER = "other", "Other / unspecified"
+
     name = models.CharField(max_length=255, unique=True)
+    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.OTHER)
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="children",
+    )
     building = models.CharField(max_length=128, blank=True)
     room = models.CharField(max_length=128, blank=True)
     details = models.CharField(max_length=255, blank=True)
@@ -90,6 +109,30 @@ class StorageLocation(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Container(models.Model):
+    chemical = models.ForeignKey(Chemical, on_delete=models.CASCADE, related_name="containers")
+    assigned_location = models.ForeignKey(
+        StorageLocation,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_containers",
+    )
+    current_location = models.ForeignKey(
+        StorageLocation,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="current_containers",
+    )
+
+    class Meta:
+        ordering = ["chemical__name", "pk"]
+
+    def __str__(self):
+        return f"Container {self.pk} ({self.chemical})"
 
 
 class ChemicalLocation(models.Model):

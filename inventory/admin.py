@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import Chemical, ChemicalLocation, ChemicalSynonym, ManufacturerProduct, SafetyDataSheet, StorageLocation
+from .models import (
+    Chemical,
+    ChemicalLocation,
+    ChemicalSynonym,
+    Container,
+    ManufacturerProduct,
+    SafetyDataSheet,
+    StorageLocation,
+)
 
 
 class ManufacturerProductInline(admin.TabularInline):
@@ -33,5 +41,18 @@ class ChemicalSynonymAdmin(admin.ModelAdmin):
 
 @admin.register(StorageLocation)
 class StorageLocationAdmin(admin.ModelAdmin):
-    list_display = ("name", "building", "room")
-    search_fields = ("name", "building", "room", "details")
+    list_display = ("name", "kind", "parent", "building", "room")
+    list_filter = ("kind",)
+    search_fields = ("name", "building", "room", "details", "parent__name")
+
+
+@admin.register(Container)
+class ContainerAdmin(admin.ModelAdmin):
+    list_display = ("id", "chemical", "assigned_location", "current_location")
+    list_select_related = ("chemical", "assigned_location", "current_location")
+    search_fields = (
+        "chemical__name",
+        "assigned_location__name",
+        "current_location__name",
+    )
+    autocomplete_fields = ("chemical", "assigned_location", "current_location")
