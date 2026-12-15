@@ -1,0 +1,14 @@
+{% extends "admin/change_list.html" %}
+
+{% block result_list %}
+  {% if action_form and cl.show_admin_actions and cl.result_count %}
+    <div class="actions">
+      <button type="submit" class="button" name="index" value="0"
+              onclick="this.form.querySelector('select[name=action]').value = 'print_labels'">
+        Print labels
+      </button>
+      <span>Select one or more rows to print.</span>
+    </div>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

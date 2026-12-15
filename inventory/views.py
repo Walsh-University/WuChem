@@ -4,6 +4,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .models import Chemical, Container, ContainerMovement, StorageLocation
+from .models import Chemical, Container, StorageLocation
 
 
 def _chemical_search(query):
@@ -129,3 +130,16 @@ def move_container(request):
         "inventory/move_container.html",
         {"step": step, "container": container, "destination": destination, "error": error},
     )
+def container_detail(request, inventory_id):
+    container = get_object_or_404(Container.objects.select_related("product__chemical"), inventory_id=inventory_id)
+    return render(
+        request,
+        "inventory/container_detail.html",
+        {"container": container, "product": container.product, "chemical": container.product.chemical},
+    )
+
+
+@login_required
+def location_detail(request, pk):
+    location = get_object_or_404(StorageLocation, pk=pk)
+    return render(request, "inventory/location_detail.html", {"location": location})

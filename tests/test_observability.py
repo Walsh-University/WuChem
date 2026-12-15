@@ -23,6 +23,8 @@ def test_env_bool_uses_default_and_false_values(monkeypatch):
 def test_parse_otel_headers_ignores_invalid_and_empty_entries():
     assert observability._parse_otel_headers(" token = abc,broken,=empty,key=, other = value ") == {
         "token": "abc",
+    assert observability._parse_otel_headers(" x-service = abc,broken,=empty,key=, other = value ") == {
+        "x-service": "abc",
         "other": "value",
     }
 
@@ -50,6 +52,7 @@ def test_build_trace_exporter_passes_environment_options(monkeypatch):
     monkeypatch.setattr(observability, "OTLPSpanExporter", exporter_factory)
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otel.example/v1/traces")
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_HEADERS", "token=secret")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_HEADERS", "x-service=wuchem")
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_INSECURE", "0")
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_TIMEOUT", "3.5")
 
@@ -60,6 +63,7 @@ def test_build_trace_exporter_passes_environment_options(monkeypatch):
         endpoint="https://otel.example/v1/traces",
         insecure=False,
         headers={"token": "secret"},
+        headers={"x-service": "wuchem"},
         timeout=3.5,
     )
 

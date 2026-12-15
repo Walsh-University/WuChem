@@ -1,0 +1,10 @@
+{% extends "admin/submit_line.html" %}
+
+{% block submit-row %}
+  {{ block.super }}
+  {% if action_form and not is_popup %}
+    <button type="submit" class="button" name="{{ action_form.action.html_name }}" value="print_container_label">
+      Print label
+    </button>
+  {% endif %}
+{% endblock %}

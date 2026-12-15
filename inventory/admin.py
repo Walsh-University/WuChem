@@ -1,4 +1,8 @@
+import segno
+from django.conf import settings
 from django.contrib import admin
+from django.contrib.admin.options import ActionLocation
+from django.template.response import TemplateResponse
 
 from .models import (
     Chemical,

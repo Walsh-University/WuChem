@@ -1,4 +1,5 @@
 from django.contrib.auth.models import Group, Permission
+from django.db.models import Q
 
 from .models import User
 
@@ -11,7 +12,13 @@ ROLE_GROUP_NAMES = {
 
 def ensure_role_groups():
     groups = {role: Group.objects.get_or_create(name=group_name)[0] for role, group_name in ROLE_GROUP_NAMES.items()}
-    admin_permissions = Permission.objects.filter(content_type__app_label__in={"accounts", "auth"})
+    admin_permissions = Permission.objects.filter(
+        Q(content_type__app_label__in={"accounts", "auth"})
+        | Q(
+            content_type__app_label="inventory",
+            codename__in={"view_container", "view_storagelocation"},
+        )
+    )
     groups[User.Role.ADMIN].permissions.set(admin_permissions)
     return groups
 
