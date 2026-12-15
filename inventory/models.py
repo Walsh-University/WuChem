@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
@@ -91,6 +92,7 @@ class StorageLocation(models.Model):
         OTHER = "other", "Other / unspecified"
 
     name = models.CharField(max_length=255, unique=True)
+    barcode = models.CharField(max_length=128, unique=True, null=True, blank=True)
     kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.OTHER)
     parent = models.ForeignKey(
         "self",
@@ -113,6 +115,7 @@ class StorageLocation(models.Model):
 
 class Container(models.Model):
     chemical = models.ForeignKey(Chemical, on_delete=models.CASCADE, related_name="containers")
+    barcode = models.CharField(max_length=128, unique=True, null=True, blank=True)
     assigned_location = models.ForeignKey(
         StorageLocation,
         on_delete=models.SET_NULL,
@@ -133,6 +136,30 @@ class Container(models.Model):
 
     def __str__(self):
         return f"Container {self.pk} ({self.chemical})"
+
+
+class ContainerMovement(models.Model):
+    container = models.ForeignKey(Container, on_delete=models.PROTECT, related_name="movements")
+    previous_location = models.ForeignKey(
+        StorageLocation,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="departed_container_movements",
+    )
+    new_location = models.ForeignKey(
+        StorageLocation,
+        on_delete=models.PROTECT,
+        related_name="arrived_container_movements",
+    )
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="container_movements")
+    moved_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-moved_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.container} moved to {self.new_location} at {self.moved_at}"
 
 
 class ChemicalLocation(models.Model):

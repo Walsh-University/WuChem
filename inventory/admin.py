@@ -5,6 +5,7 @@ from .models import (
     ChemicalLocation,
     ChemicalSynonym,
     Container,
+    ContainerMovement,
     ManufacturerProduct,
     SafetyDataSheet,
     StorageLocation,
@@ -41,18 +42,34 @@ class ChemicalSynonymAdmin(admin.ModelAdmin):
 
 @admin.register(StorageLocation)
 class StorageLocationAdmin(admin.ModelAdmin):
-    list_display = ("name", "kind", "parent", "building", "room")
+    list_display = ("name", "barcode", "kind", "parent", "building", "room")
     list_filter = ("kind",)
-    search_fields = ("name", "building", "room", "details", "parent__name")
+    search_fields = ("name", "barcode", "building", "room", "details", "parent__name")
 
 
 @admin.register(Container)
 class ContainerAdmin(admin.ModelAdmin):
-    list_display = ("id", "chemical", "assigned_location", "current_location")
+    list_display = ("id", "barcode", "chemical", "assigned_location", "current_location")
     list_select_related = ("chemical", "assigned_location", "current_location")
     search_fields = (
+        "barcode",
         "chemical__name",
         "assigned_location__name",
         "current_location__name",
     )
     autocomplete_fields = ("chemical", "assigned_location", "current_location")
+
+
+@admin.register(ContainerMovement)
+class ContainerMovementAdmin(admin.ModelAdmin):
+    list_display = ("container", "previous_location", "new_location", "user", "moved_at")
+    list_select_related = ("container", "previous_location", "new_location", "user")
+    search_fields = ("container__barcode", "container__chemical__name", "user__username")
+    list_filter = ("moved_at",)
+    readonly_fields = ("container", "previous_location", "new_location", "user", "moved_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

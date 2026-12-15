@@ -1,8 +1,9 @@
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 
-from .models import Chemical
+from .models import Chemical, Container, ContainerMovement, StorageLocation
 
 
 def _chemical_search(query):
@@ -37,3 +38,94 @@ def chemical_detail(request, pk):
         pk=pk,
     )
     return render(request, "inventory/chemical_detail.html", {"chemical": chemical})
+
+
+@login_required
+def move_container(request):
+    session_key = "inventory_container_move"
+    state = request.session.get(session_key, {})
+    error = ""
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "scan_container":
+            request.session.pop(session_key, None)
+            state = {}
+            barcode = request.POST.get("barcode", "").strip()
+            container = Container.objects.filter(barcode=barcode).select_related("chemical").first()
+            if not container:
+                error = "No container matches that barcode. Try scanning it again."
+            else:
+                state = {"step": "destination", "container_id": container.pk}
+                request.session[session_key] = state
+                return redirect("inventory:move_container")
+
+        elif action == "scan_destination" and state.get("step") == "destination":
+            barcode = request.POST.get("barcode", "").strip()
+            destination = StorageLocation.objects.filter(barcode=barcode).first()
+            if not destination:
+                error = "No destination matches that barcode. Try scanning it again."
+            else:
+                state["step"] = "confirm"
+                state["destination_id"] = destination.pk
+                request.session[session_key] = state
+                return redirect("inventory:move_container")
+
+        elif action == "confirm" and state.get("step") == "confirm":
+            try:
+                with transaction.atomic():
+                    container = (
+                        Container.objects.select_for_update()
+                        .select_related("chemical", "current_location")
+                        .get(pk=state["container_id"])
+                    )
+                    destination = StorageLocation.objects.get(pk=state["destination_id"])
+                    ContainerMovement.objects.create(
+                        container=container,
+                        previous_location=container.current_location,
+                        new_location=destination,
+                        user=request.user,
+                    )
+                    container.current_location = destination
+                    container.save(update_fields=["current_location"])
+            except (Container.DoesNotExist, StorageLocation.DoesNotExist, KeyError):
+                error = "The container or destination is no longer available. Start the scan again."
+                request.session.pop(session_key, None)
+                state = {}
+            else:
+                request.session.pop(session_key, None)
+                return render(
+                    request,
+                    "inventory/move_container.html",
+                    {"step": "complete", "container": container, "destination": destination},
+                )
+
+        elif action == "start_over":
+            request.session.pop(session_key, None)
+            return redirect("inventory:move_container")
+
+    step = state.get("step", "container")
+    container = None
+    destination = None
+    if step in {"destination", "confirm"}:
+        container = Container.objects.filter(pk=state.get("container_id")).select_related(
+            "chemical", "current_location"
+        ).first()
+        if not container:
+            request.session.pop(session_key, None)
+            step = "container"
+            error = error or "The scanned container is no longer available. Start again."
+    if step == "confirm":
+        destination = StorageLocation.objects.filter(pk=state.get("destination_id")).first()
+        if not destination:
+            request.session.pop(session_key, None)
+            step = "container"
+            container = None
+            error = error or "The scanned destination is no longer available. Start again."
+
+    return render(
+        request,
+        "inventory/move_container.html",
+        {"step": step, "container": container, "destination": destination, "error": error},
+    )
