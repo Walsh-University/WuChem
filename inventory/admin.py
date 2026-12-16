@@ -9,10 +9,26 @@ from .models import (
     ChemicalLocation,
     ChemicalSynonym,
     Container,
+    ContainerMovement,
     ManufacturerProduct,
     SafetyDataSheet,
     StorageLocation,
 )
+
+
+class ManufacturerProductInline(admin.TabularInline):
+    model = ManufacturerProduct
+    extra = 0
+
+
+class SafetyDataSheetInline(admin.TabularInline):
+    model = SafetyDataSheet
+    extra = 0
+
+
+class ChemicalLocationInline(admin.TabularInline):
+    model = ChemicalLocation
+    extra = 0
 
 
 @admin.action(description="Print labels", permissions=["view"])
@@ -52,21 +68,6 @@ class PrintableInventoryAdmin(admin.ModelAdmin):
     change_list_template = "admin/inventory/printable_change_list.html"
 
 
-class ManufacturerProductInline(admin.TabularInline):
-    model = ManufacturerProduct
-    extra = 0
-
-
-class SafetyDataSheetInline(admin.TabularInline):
-    model = SafetyDataSheet
-    extra = 0
-
-
-class ChemicalLocationInline(admin.TabularInline):
-    model = ChemicalLocation
-    extra = 0
-
-
 @admin.register(Chemical)
 class ChemicalAdmin(admin.ModelAdmin):
     list_display = ("name", "cas_number", "formula", "flinn_classification")
@@ -81,15 +82,47 @@ class ChemicalSynonymAdmin(admin.ModelAdmin):
 
 
 @admin.register(StorageLocation)
-class StorageLocationAdmin(PrintableInventoryAdmin):
-    list_display = ("name", "building", "room")
-    search_fields = ("name", "building", "room", "details")
+class StorageLocationAdmin(admin.ModelAdmin):
+    list_display = ("name", "barcode", "kind", "parent", "building", "room")
+    list_filter = ("kind",)
+    search_fields = ("name", "barcode", "building", "room", "details", "parent__name")
+    actions = (print_labels,)
+    change_list_template = "admin/inventory/printable_change_list.html"
 
 
 @admin.register(Container)
 class ContainerAdmin(PrintableInventoryAdmin):
     actions = (*PrintableInventoryAdmin.actions, print_container_label)
-    list_display = ("inventory_id", "product")
-    list_select_related = ("product__chemical",)
-    search_fields = ("inventory_id", "product__chemical__name", "product__catalog_number")
+    list_display = ("inventory_id", "barcode", "product", "chemical", "assigned_location", "current_location")
+    list_select_related = ("product__chemical", "chemical", "assigned_location", "current_location")
+    search_fields = (
+        "inventory_id",
+        "barcode",
+        "chemical__name",
+        "product__chemical__name",
+        "product__catalog_number",
+        "assigned_location__name",
+        "current_location__name",
+    )
+    autocomplete_fields = ("chemical", "assigned_location", "current_location")
     readonly_fields = ("inventory_id",)
+
+
+@admin.register(ContainerMovement)
+class ContainerMovementAdmin(admin.ModelAdmin):
+    list_display = ("container", "previous_location", "new_location", "user", "moved_at")
+    list_select_related = ("container", "previous_location", "new_location", "user")
+    search_fields = (
+        "container__barcode",
+        "container__chemical__name",
+        "container__product__chemical__name",
+        "user__username",
+    )
+    list_filter = ("moved_at",)
+    readonly_fields = ("container", "previous_location", "new_location", "user", "moved_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
