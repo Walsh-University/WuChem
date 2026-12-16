@@ -24,7 +24,11 @@
       <input id="barcode" class="form-control form-control-lg" type="search" name="q" placeholder="Barcode, chemical, or CAS number" autocomplete="off">
       <button class="btn btn-warning btn-lg" type="submit">Look up chemical</button>
     </form>
-    <p class="mt-3 mb-0"><a class="link-light" href="{% url 'inventory:move_container' %}">Record a container move</a></p>
+    <p class="mt-3 mb-0">
+      <a class="link-light" href="{% url 'inventory:move_container' %}">Record a container move</a>
+      <span class="mx-2" aria-hidden="true">·</span>
+      <a class="link-light" href="{% url 'inventory:return_container' %}">Return a chemical to storage</a>
+    </p>
   </div>
 </section>
 

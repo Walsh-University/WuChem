@@ -55,9 +55,9 @@ def _scan_value(value, resource):
     return value, False
 
 
-@login_required
-def move_container(request):
-    session_key = "inventory_container_move"
+def _container_location_workflow(request, workflow):
+    session_key = f"inventory_container_{workflow}"
+    workflow_url = f"inventory:{workflow}_container"
     state = request.session.get(session_key, {})
     error = ""
 
@@ -80,7 +80,7 @@ def move_container(request):
             else:
                 state = {"step": "destination", "container_id": container.pk}
                 request.session[session_key] = state
-                return redirect("inventory:move_container")
+                return redirect(workflow_url)
 
         elif action == "scan_destination" and state.get("step") == "destination":
             barcode, is_url = _scan_value(request.POST.get("barcode", ""), "locations")
@@ -96,7 +96,7 @@ def move_container(request):
                 state["step"] = "confirm"
                 state["destination_id"] = destination.pk
                 request.session[session_key] = state
-                return redirect("inventory:move_container")
+                return redirect(workflow_url)
 
         elif action == "confirm" and state.get("step") == "confirm":
             try:
@@ -124,12 +124,17 @@ def move_container(request):
                 return render(
                     request,
                     "inventory/move_container.html",
-                    {"step": "complete", "container": container, "destination": destination},
+                    {
+                        "step": "complete",
+                        "workflow": workflow,
+                        "container": container,
+                        "destination": destination,
+                    },
                 )
 
         elif action == "start_over":
             request.session.pop(session_key, None)
-            return redirect("inventory:move_container")
+            return redirect(workflow_url)
 
     step = state.get("step", "container")
     container = None
@@ -155,8 +160,18 @@ def move_container(request):
     return render(
         request,
         "inventory/move_container.html",
-        {"step": step, "container": container, "destination": destination, "error": error},
+        {"step": step, "workflow": workflow, "container": container, "destination": destination, "error": error},
     )
+
+
+@login_required
+def move_container(request):
+    return _container_location_workflow(request, "move")
+
+
+@login_required
+def return_container(request):
+    return _container_location_workflow(request, "return")
 
 
 @login_required

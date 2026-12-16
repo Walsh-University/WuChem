@@ -299,14 +299,21 @@ def container_record(chemical_record):
     return Container.objects.create(product=product)
 
 
-def test_move_container_scans_qr_labels_and_records_the_confirmed_move(signed_in_client, container_record):
+@pytest.mark.parametrize(
+    ("route_name", "workflow"),
+    [("inventory:move_container", "move"), ("inventory:return_container", "return")],
+)
+def test_container_location_workflow_scans_qr_labels_and_records_the_confirmed_move(
+    signed_in_client, container_record, route_name, workflow
+):
     previous = StorageLocation.objects.create(name="Stock cabinet", barcode="STOCK-1")
     destination = StorageLocation.objects.create(name="Working bench", barcode="BENCH-1")
     container_record.current_location = previous
     container_record.save(update_fields=["current_location"])
-    move_url = reverse("inventory:move_container")
+    move_url = reverse(route_name)
 
     start = signed_in_client.get(move_url)
+    assert start.context["workflow"] == workflow
     scan_container = signed_in_client.post(
         move_url,
         {"action": "scan_container", "barcode": f"https://wuchem.example{container_record.get_absolute_url()}"},
@@ -321,10 +328,16 @@ def test_move_container_scans_qr_labels_and_records_the_confirmed_move(signed_in
 
     assert start.context["step"] == "container"
     assert scan_container.status_code == 302
+    assert scan_container.url == move_url
     assert destination_scan.context["step"] == "destination"
     assert scan_destination.status_code == 302
+    assert scan_destination.url == move_url
     assert confirmation.context["step"] == "confirm"
+    assert confirmation.context["workflow"] == workflow
     assert complete.context["step"] == "complete"
+    assert complete.context["workflow"] == workflow
+    if workflow == "return":
+        assert "Return recorded." in complete.content.decode()
 
     container_record.refresh_from_db()
     movement = ContainerMovement.objects.get(container=container_record)
@@ -353,6 +366,7 @@ def test_move_container_reports_unknown_barcodes_and_can_start_over(signed_in_cl
     start_over = signed_in_client.post(move_url, {"action": "start_over"})
 
     assert start_over.status_code == 302
+    assert start_over.url == move_url
     assert "inventory_container_move" not in signed_in_client.session
 
 
