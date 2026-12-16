@@ -1,10 +1,12 @@
+from urllib.parse import urlsplit
+from uuid import UUID
+
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .models import Chemical, Container, ContainerMovement, StorageLocation
-from .models import Chemical, Container, StorageLocation
 
 
 def _chemical_search(query):
@@ -41,6 +43,18 @@ def chemical_detail(request, pk):
     return render(request, "inventory/chemical_detail.html", {"chemical": chemical})
 
 
+def _scan_value(value, resource):
+    value = value.strip()
+    parts = [part for part in urlsplit(value).path.split("/") if part]
+    try:
+        marker_index = parts.index(resource)
+    except ValueError:
+        return value, False
+    if marker_index + 1 < len(parts):
+        return parts[marker_index + 1], True
+    return value, False
+
+
 @login_required
 def move_container(request):
     session_key = "inventory_container_move"
@@ -53,8 +67,14 @@ def move_container(request):
         if action == "scan_container":
             request.session.pop(session_key, None)
             state = {}
-            barcode = request.POST.get("barcode", "").strip()
-            container = Container.objects.filter(barcode=barcode).select_related("chemical").first()
+            barcode, _ = _scan_value(request.POST.get("barcode", ""), "containers")
+            containers = Container.objects.select_related("chemical", "product__chemical")
+            container = containers.filter(barcode=barcode).first()
+            if container is None:
+                try:
+                    container = containers.filter(inventory_id=UUID(barcode)).first()
+                except ValueError:
+                    pass
             if not container:
                 error = "No container matches that barcode. Try scanning it again."
             else:
@@ -63,8 +83,13 @@ def move_container(request):
                 return redirect("inventory:move_container")
 
         elif action == "scan_destination" and state.get("step") == "destination":
-            barcode = request.POST.get("barcode", "").strip()
+            barcode, is_url = _scan_value(request.POST.get("barcode", ""), "locations")
             destination = StorageLocation.objects.filter(barcode=barcode).first()
+            if destination is None and is_url:
+                try:
+                    destination = StorageLocation.objects.filter(pk=int(barcode)).first()
+                except ValueError:
+                    pass
             if not destination:
                 error = "No destination matches that barcode. Try scanning it again."
             else:
@@ -78,7 +103,7 @@ def move_container(request):
                 with transaction.atomic():
                     container = (
                         Container.objects.select_for_update()
-                        .select_related("chemical", "current_location")
+                        .select_related("chemical", "product__chemical", "current_location")
                         .get(pk=state["container_id"])
                     )
                     destination = StorageLocation.objects.get(pk=state["destination_id"])
@@ -90,7 +115,7 @@ def move_container(request):
                     )
                     container.current_location = destination
                     container.save(update_fields=["current_location"])
-            except (Container.DoesNotExist, StorageLocation.DoesNotExist, KeyError):
+            except Container.DoesNotExist, StorageLocation.DoesNotExist, KeyError:
                 error = "The container or destination is no longer available. Start the scan again."
                 request.session.pop(session_key, None)
                 state = {}
@@ -110,9 +135,11 @@ def move_container(request):
     container = None
     destination = None
     if step in {"destination", "confirm"}:
-        container = Container.objects.filter(pk=state.get("container_id")).select_related(
-            "chemical", "current_location"
-        ).first()
+        container = (
+            Container.objects.filter(pk=state.get("container_id"))
+            .select_related("chemical", "current_location")
+            .first()
+        )
         if not container:
             request.session.pop(session_key, None)
             step = "container"
@@ -130,12 +157,14 @@ def move_container(request):
         "inventory/move_container.html",
         {"step": step, "container": container, "destination": destination, "error": error},
     )
+
+
 def container_detail(request, inventory_id):
     container = get_object_or_404(Container.objects.select_related("product__chemical"), inventory_id=inventory_id)
     return render(
         request,
         "inventory/container_detail.html",
-        {"container": container, "product": container.product, "chemical": container.product.chemical},
+        {"container": container, "product": container.product, "chemical": container.display_chemical},
     )
 
 

@@ -1,6 +1,6 @@
-from django.conf import settings
 import uuid
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
@@ -50,17 +50,6 @@ class ManufacturerProduct(models.Model):
     def __str__(self):
         label = self.product_name or self.chemical.name
         return f"{self.manufacturer} {label}".strip()
-
-
-class Container(models.Model):
-    inventory_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    product = models.ForeignKey(ManufacturerProduct, on_delete=models.PROTECT, related_name="containers")
-
-    def __str__(self):
-        return str(self.inventory_id)
-
-    def get_absolute_url(self):
-        return reverse("inventory:container_detail", kwargs={"inventory_id": self.inventory_id})
 
 
 class SafetyDataSheet(models.Model):
@@ -131,7 +120,21 @@ class StorageLocation(models.Model):
 
 
 class Container(models.Model):
-    chemical = models.ForeignKey(Chemical, on_delete=models.CASCADE, related_name="containers")
+    inventory_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    product = models.ForeignKey(
+        ManufacturerProduct,
+        on_delete=models.PROTECT,
+        related_name="containers",
+        null=True,
+        blank=True,
+    )
+    chemical = models.ForeignKey(
+        Chemical,
+        on_delete=models.CASCADE,
+        related_name="containers",
+        null=True,
+        blank=True,
+    )
     barcode = models.CharField(max_length=128, unique=True, null=True, blank=True)
     assigned_location = models.ForeignKey(
         StorageLocation,
@@ -149,10 +152,26 @@ class Container(models.Model):
     )
 
     class Meta:
-        ordering = ["chemical__name", "pk"]
+        ordering = ["inventory_id"]
 
     def __str__(self):
-        return f"Container {self.pk} ({self.chemical})"
+        return str(self.inventory_id)
+
+    def get_absolute_url(self):
+        return reverse("inventory:container_detail", kwargs={"inventory_id": self.inventory_id})
+
+    @property
+    def display_chemical(self):
+        if self.product_id:
+            return self.product.chemical
+        return self.chemical
+
+    def clean(self):
+        super().clean()
+        if not self.product_id and not self.chemical_id:
+            raise ValidationError("Select a chemical or a manufacturer product for this container.")
+        if self.product_id and self.chemical_id and self.product.chemical_id != self.chemical_id:
+            raise ValidationError({"product": "Select a product associated with this chemical."})
 
 
 class ContainerMovement(models.Model):

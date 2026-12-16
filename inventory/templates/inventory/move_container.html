@@ -21,7 +21,7 @@
   {% elif step == "destination" %}
     <div class="card card-body mb-3">
       <div class="text-secondary">Scanned chemical</div>
-      <strong>{{ container.chemical.name }}</strong>
+      <strong>{{ container.display_chemical.name }}</strong>
       <div>Container {{ container.barcode }}</div>
       <div>Current location: {{ container.current_location|default:"Not recorded" }}</div>
     </div>
@@ -40,7 +40,7 @@
   {% elif step == "confirm" %}
     <p>Confirm this container’s new working location.</p>
     <dl class="row card card-body">
-      <dt class="col-sm-4">Chemical</dt><dd class="col-sm-8">{{ container.chemical.name }}</dd>
+      <dt class="col-sm-4">Chemical</dt><dd class="col-sm-8">{{ container.display_chemical.name }}</dd>
       <dt class="col-sm-4">Container</dt><dd class="col-sm-8">{{ container.barcode }}</dd>
       <dt class="col-sm-4">Previous location</dt><dd class="col-sm-8">{{ container.current_location|default:"Not recorded" }}</dd>
       <dt class="col-sm-4">New location</dt><dd class="col-sm-8">{{ destination.name }}</dd>
@@ -55,7 +55,7 @@
     </form>
   {% elif step == "complete" %}
     <div class="alert alert-success" role="status">
-      <strong>Move recorded.</strong> {{ container.chemical.name }} (container {{ container.barcode }}) is now at {{ destination.name }}.
+      <strong>Move recorded.</strong> {{ container.display_chemical.name }} (container {{ container.barcode|default:container.inventory_id }}) is now at {{ destination.name }}.
     </div>
     <a class="btn btn-primary" href="{% url 'inventory:move_container' %}">Move another container</a>
     <a class="btn btn-link" href="{% url 'chem_core:dashboard' %}">Back to dashboard</a>
