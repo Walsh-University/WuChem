@@ -159,6 +159,7 @@ def move_container(request):
     )
 
 
+@login_required
 def container_detail(request, inventory_id):
     container = get_object_or_404(Container.objects.select_related("product__chemical"), inventory_id=inventory_id)
     return render(

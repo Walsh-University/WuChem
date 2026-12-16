@@ -2,7 +2,6 @@ from datetime import date
 from uuid import uuid4
 
 import pytest
-from django.core.exceptions import ValidationError
 import segno
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -13,6 +12,7 @@ from inventory.models import (
     Chemical,
     ChemicalSynonym,
     Container,
+    ContainerMovement,
     ManufacturerProduct,
     SafetyDataSheet,
     StorageLocation,
@@ -297,6 +297,63 @@ def container_record(chemical_record):
         catalog_number="ACME-42",
     )
     return Container.objects.create(product=product)
+
+
+def test_move_container_scans_qr_labels_and_records_the_confirmed_move(signed_in_client, container_record):
+    previous = StorageLocation.objects.create(name="Stock cabinet", barcode="STOCK-1")
+    destination = StorageLocation.objects.create(name="Working bench", barcode="BENCH-1")
+    container_record.current_location = previous
+    container_record.save(update_fields=["current_location"])
+    move_url = reverse("inventory:move_container")
+
+    start = signed_in_client.get(move_url)
+    scan_container = signed_in_client.post(
+        move_url,
+        {"action": "scan_container", "barcode": f"https://wuchem.example{container_record.get_absolute_url()}"},
+    )
+    destination_scan = signed_in_client.get(move_url)
+    scan_destination = signed_in_client.post(
+        move_url,
+        {"action": "scan_destination", "barcode": f"https://wuchem.example{destination.get_absolute_url()}"},
+    )
+    confirmation = signed_in_client.get(move_url)
+    complete = signed_in_client.post(move_url, {"action": "confirm"})
+
+    assert start.context["step"] == "container"
+    assert scan_container.status_code == 302
+    assert destination_scan.context["step"] == "destination"
+    assert scan_destination.status_code == 302
+    assert confirmation.context["step"] == "confirm"
+    assert complete.context["step"] == "complete"
+
+    container_record.refresh_from_db()
+    movement = ContainerMovement.objects.get(container=container_record)
+    assert container_record.current_location == destination
+    assert movement.previous_location == previous
+    assert movement.new_location == destination
+    assert movement.user_id == int(signed_in_client.session["_auth_user_id"])
+    assert movement.moved_at is not None
+
+
+def test_move_container_reports_unknown_barcodes_and_can_start_over(signed_in_client, container_record):
+    move_url = reverse("inventory:move_container")
+    unknown_container = signed_in_client.post(
+        move_url,
+        {"action": "scan_container", "barcode": "UNKNOWN"},
+    )
+    assert "No container matches that barcode." in unknown_container.content.decode()
+
+    signed_in_client.post(move_url, {"action": "scan_container", "barcode": str(container_record.inventory_id)})
+    unknown_destination = signed_in_client.post(
+        move_url,
+        {"action": "scan_destination", "barcode": "UNKNOWN"},
+    )
+    assert "No destination matches that barcode." in unknown_destination.content.decode()
+
+    start_over = signed_in_client.post(move_url, {"action": "start_over"})
+
+    assert start_over.status_code == 302
+    assert "inventory_container_move" not in signed_in_client.session
 
 
 def test_container_links_identify_each_bottle_and_its_chemical(signed_in_client, container_record, chemical_record):
