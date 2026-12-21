@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="WuChem Dev" type="DjangoServer" factoryName="Django Server">
+    <option name="manageScript" value="$PROJECT_DIR$/manage.py" />
+    <option name="settingsModule" value="config.settings.dev" />
+    <option name="host" value="127.0.0.1" />
+    <option name="port" value="8000" />
+    <option name="workingDirectory" value="$PROJECT_DIR$" />
+    <envs>
+      <env name="DJANGO_SETTINGS_MODULE" value="config.settings.dev" />
+    </envs>
+    <module name="WuChem" />
+    <method v="2" />
+  </configuration>
+</component>
